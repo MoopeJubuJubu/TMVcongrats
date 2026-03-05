@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Private Diary</title>
+
+<style>
+body{
+    margin:0;
+    font-family:'Segoe UI',sans-serif;
+    background:linear-gradient(135deg,#ffd600,#ffea00);
+    min-height:100vh;
+}
+
+.container{
+    max-width:900px;
+    margin:auto;
+    padding:30px;
+    background:transparent;
+    border-radius:25px;
+    box-shadow:0 15px 40px rgba(0,0,0,0.2);
+    position:relative;
+    z-index:1;
+}
+
+h1{
+    text-align:center;
+    color:#ff8f00;
+}
+
+h2{
+    color:#ff6f00;
+    text-align: center;
+}
+
+p{
+    color:#eae6e6;
+    text-align: center;
+}
+
+input, textarea{
+    width:100%;
+    padding:12px;
+    margin:10px 0;
+    border-radius:12px;
+    border:none;
+    background:#fffde7;
+}
+
+button{
+    background:#ffb300;
+    border:none;
+    padding:10px 20px;
+    border-radius:12px;
+    cursor:pointer;
+    margin-top:10px;
+}
+
+button:hover{
+    background:#ff6f00;
+    color:white;
+}
+
+.hidden{ display:none; }
+
+.card{
+    background:#fff176;
+    padding:20px;
+    border-radius:20px;
+    margin-top:20px;
+    position:relative;
+    padding-bottom:110px;
+}
+
+/* Center page content vertically */
+body{ display:flex; align-items:center; justify-content:center; }
+
+/* Display text fade */
+#displayText{ opacity:0; transition: opacity 900ms ease; }
+.card.show #displayText{ opacity:1; }
+
+/* Unmute button */
+#unmuteBtn{
+    position:fixed;
+    top:16px;
+    right:16px;
+    z-index:2;
+    background:rgba(255,179,0,0.9);
+    border:none;
+    padding:8px 10px;
+    border-radius:10px;
+    cursor:pointer;
+}
+
+#unmuteBtn.hidden{ display:none; }
+
+/* Diary image (bottom-left inside card) */
+.diary-image{
+    position:absolute;
+    left:12px;
+    bottom:12px;
+    width:80px;
+    height:80px;
+    object-fit:cover;
+    border-radius:10px;
+    box-shadow:0 6px 18px rgba(0,0,0,0.2);
+}
+
+@media (max-width:420px){
+    .diary-image{ width:64px; height:64px; left:10px; bottom:10px; }
+}
+
+/* Video background */
+#bgVideo{
+    position:fixed;
+    top:0;
+    left:0;
+    width:100%;
+    height:100%;
+    object-fit:cover;
+    z-index:-1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #bgVideo{ display:none; }
+}
+
+/* ===== Fade-to-black transition overlay ===== */
+#transitionOverlay{
+    position:fixed;
+    top:0; left:0; right:0; bottom:0;
+    background:#000;
+    z-index:100;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    opacity:0;
+    pointer-events:none;
+    transition: opacity 1.2s ease;
+}
+#transitionOverlay.active{
+    opacity:1;
+    pointer-events:auto;
+}
+#transitionOverlay .read-btn{
+    background:none;
+    border:2px solid rgba(255,255,255,0.7);
+    color:#fff;
+    font-size:22px;
+    padding:16px 48px;
+    border-radius:16px;
+    cursor:pointer;
+    opacity:0;
+    transform:translateY(20px);
+    transition: opacity 0.8s ease 1.4s, transform 0.8s ease 1.4s, background 0.3s;
+    letter-spacing:2px;
+}
+#transitionOverlay.active .read-btn{
+    opacity:1;
+    transform:translateY(0);
+    animation: bounce 2s ease infinite 2.2s;
+}
+#transitionOverlay .read-btn:hover{
+    background:rgba(255,255,255,0.15);
+}
+@keyframes bounce{
+    0%, 20%, 50%, 80%, 100%{ transform:translateY(0); }
+    40%{ transform:translateY(-18px); }
+    60%{ transform:translateY(-9px); }
+}
+#transitionOverlay .greeting{
+    color:rgba(255,255,255,0.85);
+    font-size:18px;
+    margin-bottom:28px;
+    opacity:0;
+    transition: opacity 0.8s ease 0.8s;
+}
+#transitionOverlay.active .greeting{
+    opacity:1;
+}
+#transitionOverlay.fade-out{
+    opacity:0;
+    transition: opacity 0.8s ease;
+}
+</style>
+</head>
+<body>
+
+<video id="bgVideo" autoplay loop playsinline>
+    <source src="SaveClip.App_AQNJFcJrwcUhzb-pamGsBMg6zmqgO9fgZZMoR8IWOlzVtMzGljXa47s9YVLDgMe9frgnJU5SeEy54TTpYWSTtadZ.mp4" type="video/mp4">
+</video>
+
+<button id="unmuteBtn" title="เปิด/ปิดเสียง">🔊</button>
+
+<!-- Transition overlay: fade to black then show 'อ่าน' -->
+<div id="transitionOverlay">
+    <div class="greeting" id="transGreeting"></div>
+    <button class="read-btn" onclick="revealDiary()">อ่าน</button>
+</div>
+
+<div class="container">
+
+<h1>Congrats naja</h1>
+<p>นี้พิมพ์เองกับมือเลยเด้ออ อ่านให้สนุกนะแล้วก็ในอนาคตถ้าดัง,รวย ก็อย่าลืมกันนะ อิอิ</p>
+
+<!-- LOGIN -->
+<div id="loginSection">
+    <input type="text" id="username" placeholder="ชื่อของคุณ">
+    <input type="password" id="password" placeholder="รหัสผ่าน">
+    <button onclick="login()">เข้าสู่ระบบ</button>
+</div>
+
+<!-- ADMIN PANEL -->
+<div id="adminPanel" class="hidden">
+    <h3>✏️ เขียนข้อความให้เพื่อน</h3>
+    <select id="targetUser"></select>
+    <textarea id="adminText" rows="5" placeholder="ข้อความถึงเพื่อน..."></textarea>
+    <button onclick="saveDiary()">บันทึก</button>
+    <button onclick="deleteDiary()">ลบข้อความ</button>
+    <hr>
+    <button id="notifBtn" onclick="toggleAdminNotifs()">📬 ข้อความที่ได้รับ (<span id="notifCount">0</span>)</button>
+    <div id="adminNotifs" class="hidden">
+        <div id="notifList"></div>
+        <button onclick="clearNotifs()">ลบทั้งหมด</button>
+    </div>
+</div>
+
+<!-- DISPLAY -->
+<div id="diarySection" class="hidden">
+    <div class="card">
+        <h3 id="title"></h3>
+        <div id="displayText"></div>
+        <img id="diaryImage" class="diary-image" src="20240524_075159378_iOS.jpg" alt="รูปประกอบ">
+    </div>
+    <button onclick="logout()">ออกจากระบบ</button>
+    <button id="nextBtn" onclick="goToMessages()">หน้าถัดไป</button>
+</div>
+
+<!-- MESSAGE (anonymous) -->
+<div id="messageSection" class="hidden">
+    <div class="container">
+        <h2>ส่งข้อความถึงหมูพี (ไม่ระบุชื่อ)</h2>
+        <p>จะพิมพ์หรือไม่พิมพ์ก็ได้นะแต่ถ้าพิมพ์ก็ดีนะ 😉</p>
+        <a href="https://ngl.link/nperaphat" target="_blank"><button>✉️ ส่งข้อความ</button></a>
+        <!-- <input type="text" id="anonName" placeholder="ใส่ชื่อ (ถ้าต้องการ)">
+        <textarea id="anonText" placeholder="ข้อความของคุณ..."></textarea> -->
+        <!-- <button onclick="sendAnonMessage()">ส่งข้อความ</button> -->
+        <button onclick="backToDiary()">กลับ</button>
+    </div>
+</div>
+
+</div>
+
+<script>
+/* ===========================================================
+   USERS — แต่ละคนมี password, role, และ aliases (ชื่ออื่นๆ)
+   ถ้าคนนั้นมีหลายชื่อ ให้เพิ่มใน aliases ได้เลย
+   ตัวอย่าง: "โซดา": { password:"1111", role:"friend", aliases:["สมชาย","Soda"] }
+   ถ้า "สมชาย" มาพิมพ์ จะเห็นข้อความเดียวกับ "โซดา"
+   =========================================================== */
+const users = {
+    "pee":       { password:"admin4263", role:"admin",  aliases:["หมูพี"] },
+    "แกงส้ม":    { password:"1985",      role:"friend", aliases:["ส้ม"] },
+    "โซดา":      { password:"2482",      role:"friend", aliases:[] },
+    "ราเชน":     { password:"1695",      role:"friend", aliases:["เชน"] },
+    "อุ้ม":       { password:"1472",      role:"friend", aliases:[] },
+    "ริเชียร์":   { password:"1584",      role:"friend", aliases:[] },
+    "แพรว":      { password:"1365",      role:"friend", aliases:[] },
+    "เกม":       { password:"1574",      role:"friend", aliases:["เกมส์"] },
+    "ห้า":       { password:"1159",      role:"friend", aliases:[] },
+    "ชิ":        { password:"1119",      role:"friend", aliases:["อชิ"] },
+    "ตั้น":      { password:"1877",      role:"friend", aliases:["ไตตั้น","ตุ่น"] },
+    "อิฐ":       { password:"2087",      role:"friend", aliases:[] },
+    "โฟโมสต์":   { password:"9852",      role:"friend", aliases:[] },
+    "ฟ้า":       { password:"7584",      role:"friend", aliases:[] },
+    "ลูกตาล":    { password:"4586",      role:"friend", aliases:[] },
+    "หนมจีน":    { password:"8794",      role:"friend", aliases:[] },
+    "โชกุน":     { password:"1284",      role:"friend", aliases:[] },
+    "แพน":       { password:"3584",      role:"friend", aliases:[] },
+    "ตอง":       { password:"4584",      role:"friend", aliases:[] },
+    "โฟโมส":     { password:"9871",      role:"friend", aliases:[] },
+    "เนย":       { password:"6582",      role:"friend", aliases:[] },
+    "ไมค์":      { password:"4825",      role:"friend", aliases:[] },
+    "เชค":       { password:"7982",      role:"friend", aliases:[] },
+    "ตาร์":      { password:"6786",      role:"friend", aliases:["ตาตาร์"] },
+    "บัส":       { password:"1894",      role:"friend", aliases:[] },
+    "ยาสุมิน":   { password:"8754",      role:"friend", aliases:["จ๊ะจ้า"] },
+    "สุธีร์":   { password:"8754",      role:"friend", aliases:[] },
+    "เจฟ":       { password:"8756",      role:"friend", aliases:[] },
+    "แก้ม":      { password:"7871",      role:"friend", aliases:[] },
+    "ไอซ์":      { password:"9895",      role:"friend", aliases:[] },
+    "ครีม":      { password:"5111",      role:"friend", aliases:[] },
+    "มิก":       { password:"9111",      role:"friend", aliases:["มิ้กซ์","มิกซ์"] },
+    "พลอย":      { password:"8111",      role:"friend", aliases:[] },
+    "พีช":       { password:"7111",      role:"friend", aliases:[] },
+    "ดรีม":      { password:"4111",      role:"friend", aliases:[] },
+    "จ๊ะ":       { password:"3111",      role:"friend", aliases:["จิ้จ๊ะ"] },
+    "ภูมิ":      { password:"2111",      role:"friend", aliases:[] },
+    "ป๋อ":       { password:"6111",      role:"friend", aliases:[] },
+    "ปาล์ม":     { password:"0111",      role:"friend", aliases:[] },
+    "เตอร์":     { password:"1511",      role:"friend", aliases:[] },
+    "มิ้ว":      { password:"1811",      role:"friend", aliases:[] },
+    "โดนัท":     { password:"1911",      role:"friend", aliases:["ราตรีด"] }
+};
+
+/* ===========================================================
+   DIARIES — ข้อความถึงแต่ละคน (hard-coded)
+   แก้ไขข้อความตรงนี้ได้เลย! ใส่ข้อความในเครื่องหมาย "" ของแต่ละคน
+   =========================================================== */
+const diaries = {
+    "แกงส้ม":   "ถึงแกงส้ม, ขอบคุณที่เป็นเพื่อนที่ดีมาตลอดนะ เราอาจจะไม่ได้เจอกันบ่อยต่อจากนี้น่าจะยิ่งน้อยกว่าเดิมอีก แต่ทุกครั้งที่ได้คุยกับแก เรารู้สึกดีมากๆ แกเป็นคนที่เข้าใจเราแล้วก็ทำให้เรามีความสุขได้ตลอดเลย เราหวังว่าในอนาคตเราจะยังเป็นเพื่อนกันแบบนี้ตลอดปัยนะะะ ขอให้แกเจอแต่คนที่ดีๆ ขึ้นมหาลัยไปก็ขอให้ตั้งใจเรียนนะ ไว้มาเล่นด้วยกันอีกนะ เราไม่รู้ว่าส้มกังวลเรื่องยาสุมินป่าวนะแต่บอกไว้ก่อนว่าปล่อยให้มันเป็นเรื่องอนาคตเถอะนะอยู่กับปัจจุบันตอนนี้เราไม่ได้รู้สึกอะไรกับเขาเลย ในอนาคตไม่รู้ว่าจะเป็นยังไงแต่ไม่ต้องสนหรอกนะอย่าคิดมาก เราก็ยังรักแกงส้มแบบนี้เนี่ยแหละ อิอิ 💛",
+    "โซดา":     "ถึงเพื่อนเลิฟ ขอบคุณนะเว้ยที่เป็นเพื่อนกันมาถึงจะด่าจะอะไรกันบ้างนิดหน่อย แต่ก็รักมึงมากนะเว้ยไม่อยากให้มึงไปไหนไกลเลยขาดคนรู้มือหมดคู่หู่จัดอ้ะ เออแต่ก็นั้นแหละเว้ยขอให้มึงประสบความสำเร็จในทุกๆ อย่างที่มึงทำเลยนะเว้ย มึงเก่งมากอยู่แล้ว กูเชื่อว่ามึงจะไปได้ไกลมากๆ แล้วก็อย่าลืมกันนะเว้ย เพื่อนรัก 💛",
+    "ราเชน":    "ถึงคเชน ขอให้เชนประสบความสำเร็จในทุกๆอย่างที่เชนทำ  ขอให้เชนเจอความรักดีๆไม่ต้องไปสอนbasicLoveให้ลูกสาวใครอีก ขอให้โชคดีกับการเรียนในรั้วมหาลัยsu na  💛",
+    "อุ้ม":      "ถึงไอ้อุ้ม ขอด่าก่อนแล้วกันค่อยอวยพรให้ทีหลัง คือกูไม่รู้จะด่าอะไรมึงก่อนดี แต่ด่าเพราะเป็นห่วงนะเว้ย ไม่อยากให้มึงไปสนใจความรักหรือเรื่องอะไรที่มันทำให้มึงเสียใจหรือเสียเวลาไปเปล่าๆมึงเป็นคนตลก สดใสกูไม่อยากให้มึงเศร้าหรือเสียใจเลย แต่ก็เข้าใจแหละว่ามึงชอบมึงรักแต่กูก็ขอให้มึงรักตัวเองก่อนแล้วกันไม่อยากให้มึงรักใครมากกว่าตัวเอง ขอให้มึงเจอคนที่ดีในมหาลัยมีแฟนก็ขอให้เป็นแฟนที่ช่วยเหลือกันในทุกๆเรื่องไม่ใช่เป็นภาระให้มึง โชคดีนะเว้ย",
+    "ริเชียร์":  "ถึงริเชียร์ ขอให้เชียร์ประสบความสำเร็จในทุกๆเรื่องที่เชียร์ทำ ขอให้รักกับแฟนไปนานๆรอวันที่เชียร์จะได้แต่งงานมีลูกนะอีกสิบปียี่สิบปีข้างหน้า ขอให้ช่วยกันเรื่องเรียนเรื่องอะไรนะ ถ้าอุปสรรคหรือเรื่องอะไรก็อยากให้คุยกันให้ดีๆ ถ้ามีปัญหาอะไรก็ยังทักมาได้ ขอให้เชียร์กับนนท์โชคดีนะะะะะ",
+    "แพรว":     "ขอให้มึงโชคดีในทุกๆเรื่องตั้งใจเรียนมากๆ มึงเป็นคนขยันมากๆอยู๋แล้วในอนาคตก็ขอให้มึงประสบความสำเร็จ เฮงๆรวยๆ เจอแต่ผู้คนดีๆที่มาทำร้ายกัน เรื่องเครื่องดื่มมึนเมาก็ถ้าในอนาคตจะดื่มก็ขอให้ดื่มอย่างพอดีให้มีสติมากๆไม่ใช่แค่ตอนดื่มแต่หมายถึงมีสติในทุกเๆเรื่องเลย โชคดีนะเว้ย รักมึงนะ",
+    "เกม":      "ก็ขอให้มึงโชคดีในทุกๆเรื่องนะเว้ย ตั้งใจเรียนให้มากๆ มหาลัยไม่ง่ายเหมือนมัธยมแล้วนะกูก็คงช่วยอะไรไม่ได้มากก็อยากให้มึงหาเพื่อนดีๆที่พากันเล่นแต่ก็ยังพากันเอาการเอางานเรื่องเรียนอยู่ โชคดีนะมายเฟรนส์",
+    "ห้า":      "ไม่อยากพูดไรเยอะเพราะเดี๋ยวเราก็คงเจอกันในมออีก แต่ก็ขอให้ปัควัติไม่ป่วยไม่ทุกข์รักกับแฟนไปนานๆทะเลาะหรือมีปัญหาอะไรก็ขอให้คุยกันดีๆใจเย็นมาก ไม่อยากให้มึงทะเลาะกันนาน ขอให้โชคดีมากๆนะ",
+    "ชิ":       "ถึงชิตพล ขอให้ติดมหาลัยที่หวังไว้นะพยายามอ่านหนังสือให้มากๆอะไรที่มันยากมันมักจะดีเสมอ ขอให้มีความสุขมากๆในอนาคตทั้งในเรื่องการเรียนการงานหรือความรักก็ด้วยอย่ายึดติดกับอะไรนานๆ ขอให้เจอแต่สิ่งดีๆ พอไปมหาลัยก็ขอให้หาเพื่อนที่ดีๆพากันไปเรียนนะ",
+    "ตั้น":     "ถึงลูกยัยจุ๊ จากลูกยัยเจี๊ยบ ขอให้ประสบความสำเร็จในทุกๆเรื่อง ถ้าเรียนต่อมหาลัยก็ขอให้ได้มหาลัยที่หวังไว้ ถ้าไปออซหรือไปทำงานก็ขอให้ประสบความสำเร็จเจอแต่สิ่งดีๆ มีปัญหาหรืออุปสรรคอะไรใดๆก็ขอให้ผ่านไปได้ด้วยดี ไม้ป่วยไม่เป็นไข้หรืออะไร good luck see you later ",
+    "อิฐ":      "ถึงอิฐ ขอให้โชคดีมากๆในทุกๆเรื่อง ไม่ป่วยไม่ทุกข์ ถ้าเจอเรื่องอะไรที่มันไม่ดีก้ขอให้ผ่านมันไปได้ด้วยดี เจอแต่อะไรที่มันดีๆ มีความสุขมากๆนะ ",
+    "โฟโมสต์":  "ถึงโฟโมสต์ ที่เป็นเหมือนแม่คนที่สองของเรา ขอให้โฟโมสต์ประสบความสำเร็จในทุกๆเรื่องที่โฟโมสต์หวัง ถ้าไปมหาลัยก็ขอให้เจอหนุ่มตี๋ที่จริงใจในนั้นนะ ตั้งใจเรียนโชคดีมากๆในทุกเรื่องนะ สุ้สุ้",
+    "ฟ้า":      "ขอให้ฟ้าโชคดีในทุกเรื่องรายล้อมไปด้วยคนดีๆเจอกันอีกทีที่มก.นะ ตั้งใจเรียนขอให้ได้เกรดดีๆA+++นะ โชคดีนะะฟ้าาใส",
+    "ลูกตาล":   "good luck na ลูกตาลวันสุดท้ายของม.ปลายแล้วขอให้ลูกตาลโชคดีและมีความสุขสดใสแบบนี้ไปตลอดเลยนะ ขอให้เจอแต่สิ่งดีๆในชีวิตนะ ",
+    "หนมจีน":   "ถึงหนมจีน ขอให้หนมจีนประสบความสำเร็จในทุกๆเรื่องที่หนมจีนทำเลยนะ เฮงๆรวยๆมีความสุขมากๆ วันท้ายแล้วของห้อง5 โชคดีนะ",
+    "โชกุน":    "้good luck gugunmaru-sang ขอให้โชกุนประสบความสำเร็จในทุกๆเรื่องที่โชกุนทำเลยนะ เฮงๆรวยๆมีความสุขมากๆ วันท้ายแล้วของห้อง5 โชคดีนะ",
+    "แพน":      "วันนี้วันสุดท้ายของม.ปลายแล้ว ขอให้แพนโชคดีกับมหาลัยที่แพนไป เจอแต่คนดีๆมีแต่สิ่งดีๆเข้ามาในชีวิต เจอหน้าเจอตากันมาตั้งแต่ประถมตอนนี้น่าจะไม่ได้เจอกันแล้วแหลแต่ก็ขอให้แพนโชคดีกับชีวิตของแพนนะ",
+    "ตอง":      "good luck na bro ขอให้broประสบความสำเร็จในทุกๆเรื่องที่broทำเลยนะ เฮงๆรวยๆมีความสุขมากๆ วันท้ายแล้วขอให้โชคดีนะ",
+    "โฟโมส":    "good luck naเจ๊ ขอให้เจ๊ประสบความสำเร็จในทุกๆเรื่องที่เจ๊ทำเลยนะ เฮงๆรวยๆมีความสุขมากๆ เจอหน้าเจ๊มา6ปีแล้วนะพอมาวันนี้จะไม่ได้เจอกันแล้วก็แอบคิดถึงนะขอให้เจ๊โชคดีนะ",
+    "เนย":      "รู้มือนะbro ขอให้โชคดีกับทุกๆเรื่องเลยเรื่องเรียนเรื่องอะไรก็ให้มีแต่อะไรดีมาในชีวิตนะ ขอให้เจอแต่คนดีๆนะ ไม่พูดเยอะแล้วกันรู้มือ ขอให้โชคดีนะนนนะ",
+    "ไมค์":     "see you later my bro ไปเรียนpimก็ขอให้ตั้งใจเรียนตั้งใจทำงานตอนทำงานก็ขอให้ไมค์เจอแต่คนดีๆที่ทำงานด้วยกัน ถ้าตอนไปเรียนก็ขอให้มีเพื่อนที่ดีๆพากันเรียนพากันทำแต่สิ่งที่ดีๆ ขอให้โชคดีมากๆนะ",
+    "เชค":      "เชคคหนุ่มKuลูกพระพิรุณเรารอเจอกันที่มอนะ รู้จักเชคมากี่ปีแล้วนะ2ปีป่ะตั้งแต่ม.4 เชคอาจจะบ่รู้แต่เชคเป็นเพื่อนคนแรกๆเลยนะตอนม.4ที่รู้สึกว่าเคมีเข้าอยู่ด้วยแล้วสบายใจมากแต่อาจจะไม่เคยพูดเท่าไหร่แต่คุยกะเชคแล้วสนุกสุดๆเหมือนคุยกันภาษาเดียวกัน see you later at uni na",
+    "ตาร์":     "เจอมึงมาครึ่งชีวิตและ12ปี ตั้งแต่เด็กกระปกเลย ความทรงจำกับมึงนี้มีเยอะมากไม่รู้จะพิมพ์หมดในวันเดียวรึป่าว แต่ก็น่าจะทั้งคู่แหละ มาวันนี้จะไม่เจอมึงแล้วก็แอบซึ้งๆนะ เออแต่นั้นแหละสุดท้ายเดี๋ยวก็เจอกันอีกตอนโตตาตาร์ มึงเพื้่อนคนแรกๆกูเลยในชีวิตนี้ มีอะไรให้ช่วยได้ก็จะช่วยเท่าที่ทำได้แล้สวกันทักมาได้ตลอดเลยเพื้่อน",
+    "บัส":      "บัส ขอให้บัสประสบความสำเร็จในทุกๆเรื่องที่บัสทำเลยนะ เฮงๆรวยๆมีความสุขมากๆ วันท้ายแล้วของม.ปลายแล้วนะ  ขอให้บัสโชคดีนะ",
+    "ยาสุมิน":  "ยาสุมิน ถึงจะไม่เคยคุยกับจ้ะจ้าเลยก็เหอะแต่ก็ขอบคุณขวัญวันปัจฉิมนะ ขอให้จ้ะจ้าโชคดีในทุกๆเรื่องนะ ขอให้เจอแต่สิ่งดีๆเข้ามาในชีวิตนะ แล้วก็ขอให้จ้ะจ้าเจอคนที่ดีๆด้วย ไว้เจอกันที่มหาลัยนะะ",
+    "สุธีร์":  "ขอให้สุธีร์โชคดีในทุกๆเรื่องนะ ขอให้ประสบความสำเร็จในทุกๆเรื่องที่สุธีร์ทำเลยนะ เฮงๆรวยๆมีความสุขมากๆ วันท้ายแล้วของม.ปลายแล้วนะ  ขอให้สุธีร์โชคดีนะ",
+    "เจฟ":      "ขอให้เจฟโชคดีในทุกๆเรื่องนะ ขอให้ประสบความสำเร็จในทุกๆเรื่องที่เจฟทำเลยนะ เฮงๆรวยๆมีความสุขมากๆ วันท้ายแล้วของม.ปลายแล้วนะ  ขอให้เจฟโชคดีนะ",
+    "แก้ม":     "แก้มสกิบิด๋อย อยู่ๆชื่อก็เข้ามาในหัวไม่ค่อยได้คุยกับแก้มเลยแต่ก็รู้สึกว่าแก้มก็เป็นคนที่น่าีักมากคนหนึ่งแอบตลกๆ ตอนแรกที่เจอคิดว่าแก้มนิ่งๆเงียบๆเลยไม่ค่อยกล้ามองกล้าทัก แต่จริงๆพอคุยกันแก้มก็เฟรนลี่ดีแถมตลกมากด้วยคุยแล้วสนุก ขอให้แก้มโชคดีนะกับมหาลัยหรือเรื่องอะไรก็ตามแต่",
+    "ไอซ์":     "ไอซ์ ขอให้ไอซ์โชคดีในทุกๆเรื่องนะ ขอให้ประสบความสำเร็จในทุกๆเรื่องที่ไอซ์ทำเลยนะ เฮงๆรวยๆมีความสุขมากๆ วันท้ายแล้วของม.ปลายแล้วนะ  ขอให้ไอซ์โชคดีนะ",
+    "ครีม":     "ครีม ขอให้ครีมโชคดีในทุกๆเรื่องนะ ขอให้ประสบความสำเร็จในทุกๆเรื่องที่ครีมทำเลยนะ เฮงๆรวยๆมีความสุขมากๆ วันท้ายแล้วของม.ปลายแล้วนะ  ขอให้ครีมโชคดีนะ",
+    "มิก":      "ขอให้มิก โชคดีในทุกๆเรื่อวะนะ ขอให้เรียนมหาลัยเจอเพิ้อรใหม่ๆก็ขอให้เจอแต่คนดีๆนะ โชคดีนะมิก",
+    "พลอย":     "พลอย ขอให้พลอยโชคดีในทุกๆเรื่องนะ ขอให้ประสบความสำเร็จในทุกๆเรื่องที่พลอยทำเลยนะ เฮงๆรวยๆมีความสุขมากๆ วันท้ายแล้วของม.ปลายแล้วนะ  ขอให้พลอยโชคดีนะ",
+    "ปาล์ม":    "ปาล์ม ขอให้ปาล์มโชคดีในทุกๆเรื่องนะ ขอให้ประสบความสำเร็จในทุกๆเรื่องที่ปาล์มทำเลยนะ เฮงๆรวยๆมีความสุขมากๆ วันท้ายแล้วของม.ปลายแล้วนะ  ขอให้ปาล์มโชคดีนะ",
+    "เตอร์":    "เตอร์ ขอให้เตอร์โชคดีในทุกๆเรื่องนะ ขอให้ประสบความสำเร็จในทุกๆเรื่องที่เตอร์ทำเลยนะ เฮงๆรวยๆมีความสุขมากๆ วันท้ายแล้วของม.ปลายแล้วนะ  ขอให้เตอร์โชคดีนะ",
+    "มิ้ว":     "ขอให้มิ้วเจอแต่เรื่องดีๆ รักกับแฟนนานๆ มีปัญหาอะไรก็ขอให้ผ่านไปได้ด้วยดี ขอให้โชคดีนะมิว",
+    "โดนัท":    "นาตาชานาตารีราตรีโดนัท หัวหน้าห้อง5 เรานับถือราตรีมากนะราตรีเก่งเรื่องดูแลคนในห้องหรือคนรอบข้างมาก อาจจะมีบางครั้งที่เพื่อนๆหรือเราไม่ค่อยฟังราตรีแต่ก็อยากให้ราครีรู้ว่าพวกเราก็ยังนับถือราตรีในถานะหัวหน้าห้องอยู้ดีนะถ้ามีโอกาสก็อยากเรียนกับราตรีต่ออีกสักสองสามปีเลยสนุกสุดๆ"
+};
+
+let currentUser = "";
+
+/* ===========================================================
+   RESOLVE USER — พิมพ์ชื่อเล่นหรือชื่อจริงก็ได้ เข้าถึงข้อมูลเดียวกัน
+   =========================================================== */
+function resolveUser(input) {
+    input = input.trim();
+    if (!input) return null;
+    // exact match
+    if (users[input]) return input;
+    // alias match
+    for (let key in users) {
+        if (users[key].aliases && users[key].aliases.includes(input)) return key;
+    }
+    // case-insensitive
+    const lower = input.toLowerCase();
+    for (let key in users) {
+        if (key.toLowerCase() === lower) return key;
+        if (users[key].aliases) {
+            for (let a of users[key].aliases) {
+                if (a.toLowerCase() === lower) return key;
+            }
+        }
+    }
+    return null;
+}
+
+/* ===========================================================
+   LOGIN
+   =========================================================== */
+function login() {
+    const input = document.getElementById("username").value;
+    const pass  = document.getElementById("password").value;
+    const primary = resolveUser(input);
+
+    if (primary && users[primary].password === pass) {
+        currentUser = primary;
+
+        // hide login, show transition overlay
+        document.getElementById("loginSection").classList.add("hidden");
+
+        // set greeting text
+        const greet = document.getElementById('transGreeting');
+        if (greet) greet.textContent = 'สวัสดีนะ พร้อมอ่านแล้วรึยัง' + (input.trim()) + ' 💛';
+
+        // fade to black
+        const overlay = document.getElementById('transitionOverlay');
+        overlay.classList.add('active');
+
+        // unmute video on user interaction
+        try {
+            const v = document.getElementById('bgVideo');
+            if (v) { v.muted = false; v.play().catch(()=>{}); }
+        } catch(e) {}
+
+    } else {
+        alert("ชื่อหรือรหัสไม่ถูกต้อง");
+    }
+}
+
+/* ===========================================================
+   ADMIN — populate friend dropdown
+   =========================================================== */
+function setupAdmin() {
+    const select = document.getElementById("targetUser");
+    if (!select) return;
+    select.innerHTML = "";
+    for (let user in users) {
+        if (users[user].role === "friend") {
+            let opt = document.createElement("option");
+            opt.value = user;
+            opt.textContent = user;
+            select.appendChild(opt);
+        }
+    }
+}
+
+/* ===========================================================
+   SAVE / LOAD / DELETE DIARY
+   Admin สามารถเขียนผ่าน UI ได้ (เก็บใน localStorage ทับ hard-coded)
+   =========================================================== */
+function saveDiary() {
+    const target = document.getElementById("targetUser").value;
+    const text   = document.getElementById("adminText").value;
+    localStorage.setItem("diary_" + target, text);
+    alert("บันทึกแล้ว 💛");
+    loadDiary(target);
+}
+
+let typewriterTimer = null; // track running typewriter so we can cancel
+
+function loadDiary(user) {
+    // ดูจาก localStorage ก่อน (admin เขียนทับ), ถ้าไม่มีใช้ hard-coded
+    const lsText = localStorage.getItem("diary_" + user);
+    const text   = lsText !== null ? lsText : (diaries[user] || null);
+
+    const title   = document.getElementById("title");
+    const display = document.getElementById("displayText");
+    const card    = display ? display.closest('.card') : null;
+
+    title.innerText = "ข้อความถึง " + user;
+    if (card) card.classList.remove('show');
+
+    let out = text ? text.replace(/<br\s*\/?>/gi, '\n').replace(/<\/?p>/gi, ' ').trim() : '';
+    if (!out) out = 'ยังไม่มีข้อความ';
+
+    // cancel previous typewriter if still running
+    if (typewriterTimer) { clearInterval(typewriterTimer); typewriterTimer = null; }
+
+    display.innerText = '';
+    setTimeout(() => {
+        if (card) card.classList.add('show');
+        // typewriter: ค่อยๆ พิมพ์ทีละตัว
+        let i = 0;
+        typewriterTimer = setInterval(() => {
+            display.innerText += out.charAt(i);
+            i++;
+            if (i >= out.length) { clearInterval(typewriterTimer); typewriterTimer = null; }
+        }, 60); // 60ms ต่อตัวอักษร (ปรับเลขนี้เพื่อเร็ว/ช้า)
+    }, 50);
+}
+
+function deleteDiary() {
+    const target = document.getElementById("targetUser").value;
+    localStorage.removeItem("diary_" + target);
+    alert("ลบแล้วเรียบร้อย");
+    loadDiary(target);
+}
+
+/* ===========================================================
+   LOGOUT
+   =========================================================== */
+function logout() {
+    location.reload();
+}
+
+/* ===========================================================
+   VIDEO / UNMUTE
+   =========================================================== */
+(function(){
+    const v = document.getElementById('bgVideo');
+    if (!v) return;
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        v.pause();
+        v.style.display = 'none';
+    }
+})();
+
+(function(){
+    const btn = document.getElementById('unmuteBtn');
+    const v   = document.getElementById('bgVideo');
+    if (!btn || !v) return;
+    btn.addEventListener('click', function(){
+        try { v.muted = !v.muted; v.play().catch(()=>{}); } catch(e) {}
+        btn.textContent = v.muted ? '🔇' : '🔊';
+    });
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        btn.classList.add('hidden');
+    }
+})();
+
+/* ===========================================================
+   ANONYMOUS MESSAGING
+   =========================================================== */
+function getAnonMessages() {
+    try { return JSON.parse(localStorage.getItem('anon_messages') || '[]'); }
+    catch(e) { return []; }
+}
+
+function saveAnonMessages(arr) {
+    localStorage.setItem('anon_messages', JSON.stringify(arr || []));
+    updateNotifCount();
+}
+
+function goToMessages() {
+    document.getElementById('diarySection').classList.add('hidden');
+    document.getElementById('messageSection').classList.remove('hidden');
+}
+
+function backToDiary() {
+    document.getElementById('messageSection').classList.add('hidden');
+    document.getElementById('diarySection').classList.remove('hidden');
+}
+
+function sendAnonMessage() {
+    const name = document.getElementById('anonName').value.trim();
+    const text = document.getElementById('anonText').value.trim();
+    if (!text) { alert('กรุณาพิมพ์ข้อความ'); return; }
+    const msgs = getAnonMessages();
+    msgs.push({ text:text, name: name||null, timestamp: Date.now(), read:false });
+    saveAnonMessages(msgs);
+    alert('ส่งข้อความแล้ว ขอบคุณนะ');
+    document.getElementById('anonText').value = '';
+    document.getElementById('anonName').value = '';
+    backToDiary();
+    try { if (!document.getElementById('adminPanel').classList.contains('hidden')) renderAdminNotifs(); } catch(e) {}
+}
+
+function updateNotifCount() {
+    const msgs   = getAnonMessages();
+    const unread = msgs.filter(m => !m.read).length;
+    const counter = document.getElementById('notifCount');
+    if (counter) counter.innerText = unread;
+    const btn = document.getElementById('notifBtn');
+    if (btn) btn.style.background = unread > 0 ? '#ffd54f' : '';
+}
+
+function toggleAdminNotifs() {
+    const el = document.getElementById('adminNotifs');
+    if (!el) return;
+    if (el.classList.contains('hidden')) { renderAdminNotifs(); el.classList.remove('hidden'); }
+    else { el.classList.add('hidden'); }
+}
+
+function renderAdminNotifs() {
+    const list = document.getElementById('notifList');
+    const msgs = getAnonMessages() || [];
+    if (!list) return;
+    if (msgs.length === 0) { list.innerText = 'ยังไม่มีข้อความ'; updateNotifCount(); return; }
+    list.innerHTML = '';
+    for (let i = msgs.length - 1; i >= 0; i--) {
+        const m = msgs[i];
+        const item = document.createElement('div');
+        item.style.padding = '8px';
+        item.style.borderBottom = '1px solid rgba(0,0,0,0.06)';
+        item.style.cursor = 'pointer';
+        const ts = new Date(m.timestamp).toLocaleString();
+        item.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center">' +
+            '<div style="font-size:13px;color:#222">' + ts + '</div>' +
+            '<div style="font-size:14px">' + (m.read ? '' : '<span style="color:#e53935">●</span>') + '</div></div>' +
+            '<div style="margin-top:6px;color:#333">' + ((m.text.length > 120) ? (m.text.slice(0,120) + '...') : m.text) + '</div>';
+        (function(index) { item.addEventListener('click', () => { showAdminMessage(index); }); })(i);
+        list.appendChild(item);
+    }
+    updateNotifCount();
+}
+
+function showAdminMessage(index) {
+    const msgs = getAnonMessages();
+    const m = msgs[index];
+    if (!m) return;
+    msgs[index].read = true;
+    saveAnonMessages(msgs);
+    const overlay = document.createElement('div');
+    overlay.style.cssText = 'position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(0,0,0,0.6);display:flex;align-items:center;justify-content:center;z-index:9999';
+    const box = document.createElement('div');
+    box.style.cssText = 'background:#fff;padding:18px;border-radius:10px;max-width:640px;width:92%';
+    box.innerHTML = '<h3>ข้อความ</h3><div style="white-space:pre-wrap;margin-top:8px">' + m.text +
+        '</div><div style="margin-top:12px;display:flex;gap:8px"><button id="closeMsgBtn">ปิด</button>' +
+        '<button id="deleteMsgBtn" style="background:#e53935;color:#fff">ลบข้อความนี้</button></div>';
+    overlay.appendChild(box);
+    document.body.appendChild(overlay);
+    document.getElementById('closeMsgBtn').onclick = () => { document.body.removeChild(overlay); renderAdminNotifs(); };
+    document.getElementById('deleteMsgBtn').onclick = () => {
+        if (!confirm('จะลบข้อความนี้จริงหรือไม่?')) return;
+        msgs.splice(index, 1);
+        saveAnonMessages(msgs);
+        document.body.removeChild(overlay);
+        renderAdminNotifs();
+    };
+}
+
+function clearNotifs() {
+    if (!confirm('ล้างข้อความทั้งหมด?')) return;
+    localStorage.removeItem('anon_messages');
+    renderAdminNotifs();
+}
+
+/* ===========================================================
+   REVEAL DIARY — เมื่อกด "อ่าน" จะ fade-out overlay แล้วแสดง diary
+   =========================================================== */
+function revealDiary() {
+    const overlay = document.getElementById('transitionOverlay');
+    overlay.classList.add('fade-out');
+
+    setTimeout(() => {
+        overlay.classList.remove('active', 'fade-out');
+        overlay.style.display = 'none';
+
+        document.getElementById('diarySection').classList.remove('hidden');
+
+        if (users[currentUser] && users[currentUser].role === 'admin') {
+            document.getElementById('adminPanel').classList.remove('hidden');
+            setupAdmin();
+        }
+
+        loadDiary(currentUser);
+    }, 800);
+}
+
+// init notification count
+updateNotifCount();
+</script>
+
+</body>
+</html>
